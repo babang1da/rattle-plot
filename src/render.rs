@@ -93,7 +93,7 @@ fn domain_x(model: &Model, sp: &Spec) -> (f64, f64, bool) {
     }
     if lo > hi { lo = 0.0; hi = 1.0; }
     if let Some((a, b)) = sp.xlim { return (a, b, false); }
-    if sp.xlog { return (10f64.powf(lo.log10().floor()), 10f64.powf(hi.log10().ceil()), false); }
+    if sp.xlog { return (10f64.powf((lo.log10() - 0.03).floor()), 10f64.powf((hi.log10() + 0.03).ceil()), false); }
     if hi - lo < 1e-12 { let d = if lo == 0.0 { 1.0 } else { lo.abs() * 0.1 }; lo -= d; hi += d; }
     if !flush { let pad = (hi - lo) * if scatter { 0.05 } else { 0.03 }; lo -= pad; hi += pad; }
     (lo, hi, scatter)
@@ -117,7 +117,7 @@ fn domain_y(model: &Model, sp: &Spec) -> (f64, f64) {
         for s in model.series.iter() { for &y in s.ys.iter() { if y.is_finite() && y > 0.0 && y < mn { mn = y; } } }
         if mn == f64::MAX { mn = 1.0; }
         let h = if hi <= mn { mn * 10.0 } else { hi };
-        return (10f64.powf(mn.log10().floor()), 10f64.powf(h.log10().ceil()));
+        return (10f64.powf((mn.log10() - 0.03).floor()), 10f64.powf((h.log10() + 0.03).ceil()));
     }
     if zero { if lo > 0.0 { lo = 0.0; } if hi < 0.0 { hi = 0.0; } }
     if hi - lo < 1e-12 { let d = if lo == 0.0 { 1.0 } else { lo.abs() * 0.1 }; lo -= d; hi += d; }

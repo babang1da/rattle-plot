@@ -96,7 +96,9 @@ pub fn fmt_g(v: f64) -> String {
 
 pub fn log_label(v: f64) -> String {
     let a = v.abs();
-    if a >= 1e6 || a < 1e-3 { return sci(v); }
+    if a < 1e-3 || a >= 1e12 { return sci(v); }
+    if a >= 1e9 { return format!("{}B", fmt_g(v / 1e9)); }
+    if a >= 1e6 { return format!("{}M", fmt_g(v / 1e6)); }
     if a >= 1000.0 { return format!("{}k", fmt_g(v / 1000.0)); }
     fmt_g(v)
 }

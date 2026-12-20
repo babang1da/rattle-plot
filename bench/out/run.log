@@ -1,0 +1,48 @@
+01-line-revenue        plot   11.1 ms  mpl  1045.7 ms  x94    rss  4.1 vs  70.2 MB  tokens  27 vs 138
+02-line-signal         plot   13.2 ms  mpl  1027.0 ms  x78    rss  4.3 vs  70.1 MB  tokens  23 vs 136
+03-line-price          plot   16.4 ms  mpl  1031.7 ms  x63    rss  4.5 vs  70.2 MB  tokens  21 vs 114
+04-line-log            plot   10.7 ms  mpl  1296.0 ms  x121   rss  4.0 vs  72.3 MB  tokens  20 vs 116
+05-line-gaps           plot   13.8 ms  mpl  1257.6 ms  x91    rss  4.2 vs  70.4 MB  tokens  19 vs 147
+06-bar-grouped         plot   10.5 ms  mpl  1045.0 ms  x100   rss  4.0 vs  70.3 MB  tokens  21 vs 169
+07-bar-single          plot   10.6 ms  mpl  1000.6 ms  x95    rss  4.1 vs  70.3 MB  tokens  19 vs 104
+08-bar-stacked         plot   12.8 ms  mpl  1046.2 ms  x82    rss  4.1 vs  70.3 MB  tokens  26 vs 164
+09-bar-many            plot   17.8 ms  mpl  1165.1 ms  x65    rss  4.1 vs  70.9 MB  tokens  22 vs 124
+10-scatter-height      plot   12.8 ms  mpl  1069.6 ms  x83    rss  4.2 vs  70.1 MB  tokens  30 vs 129
+11-scatter-clusters    plot   20.8 ms  mpl  1150.8 ms  x55    rss  4.6 vs  70.5 MB  tokens  21 vs 112
+12-scatter-loglog      plot   12.0 ms  mpl  1449.1 ms  x121   rss  4.1 vs  73.1 MB  tokens  21 vs 119
+13-scatter-5k          plot   24.8 ms  mpl  1168.7 ms  x47    rss  6.6 vs  72.3 MB  tokens  21 vs 118
+14-hist-latency        plot   10.5 ms  mpl  1064.1 ms  x101   rss  4.4 vs  70.8 MB  tokens  28 vs 115
+15-hist-normal         plot   12.4 ms  mpl  1124.1 ms  x90    rss  5.1 vs  72.3 MB  tokens  17 vs  98
+16-hist-bimodal        plot   10.8 ms  mpl  1421.2 ms  x131   rss  4.4 vs  70.9 MB  tokens  20 vs 103
+17-hist-two            plot   14.2 ms  mpl  1254.8 ms  x88    rss  4.3 vs  70.9 MB  tokens  27 vs 121
+18-area-stacked        plot   18.9 ms  mpl  1249.0 ms  x66    rss  4.1 vs  70.3 MB  tokens  27 vs 142
+19-area-single         plot   13.4 ms  mpl  1116.4 ms  x83    rss  4.0 vs  70.2 MB  tokens  18 vs 125
+20-area-overlay        plot   20.0 ms  mpl  1206.4 ms  x60    rss  4.1 vs  70.4 MB  tokens  20 vs 143
+21-heat-activity       plot   15.0 ms  mpl  1258.2 ms  x84    rss  4.1 vs  78.3 MB  tokens  23 vs 195
+22-heat-corr           plot   18.0 ms  mpl  1320.7 ms  x73    rss  4.2 vs  77.3 MB  tokens  35 vs 161
+23-heat-12x12          plot   28.5 ms  mpl  1316.1 ms  x46    rss  4.4 vs  77.6 MB  tokens  42 vs 163
+24-heat-small          plot   18.0 ms  mpl  1142.5 ms  x63    rss  4.0 vs  75.1 MB  tokens  24 vs 158
+{
+ "charts": 24,
+ "plot_runs": 15,
+ "mpl_runs": 7,
+ "speedup_geomean": 79.69257253582478,
+ "speedup_median": 83.35690173606649,
+ "speedup_min": 46.22674379940907,
+ "speedup_max": 131.2018446540257,
+ "speedup_total": 76.9047172891955,
+ "plot_ms_median": 13.59788654372096,
+ "mpl_ms_median": 1157.9650337807834,
+ "mem_ratio_geomean": 16.73010236213189,
+ "plot_rss_mb_median": 4.16015625,
+ "mpl_rss_mb_median": 70.638671875,
+ "tokens_plot_median": 21.5,
+ "tokens_mpl_median": 127.0,
+ "draw_only_plot_ms_median": 8.400500000000001,
+ "draw_only_mpl_warm_ms_median": 177.93470388278365,
+ "draw_only_ratio_geomean": 20.472660571755412,
+ "mpl_first_run_empty_cache_ms": 1438.6782804504037,
+ "python_startup_import_ms": null,
+ "python_matplotlib_import_ms_median": 910.9589941799641,
+ "python_bare_startup_ms_median": 21.561240777373314
+}
