@@ -1,0 +1,14 @@
+name: Feature request
+description: A chart type, option or check you would like
+labels: [enhancement]
+body:
+  - type: textarea
+    id: want
+    attributes:
+      label: What chart or behavior do you need?
+      description: Show the spec you wish worked, as in `plot spec`.
+    validations: { required: true }
+  - type: textarea
+    id: why
+    attributes:
+      label: What are you plotting, and what do you do today instead?

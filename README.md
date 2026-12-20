@@ -2,6 +2,7 @@
 
 ![Demo: an agent writes a plot script, plot warns that two colors look alike, the agent fixes it, the clean PNG appears](docs/demo/demo.gif)
 
+[![CI](https://github.com/babang1da/rattle-plot/actions/workflows/ci.yml/badge.svg)](https://github.com/babang1da/rattle-plot/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Release](https://img.shields.io/github/v/release/babang1da/rattle-plot)](https://github.com/babang1da/rattle-plot/releases/latest)
 [![Written in Rattle](https://img.shields.io/badge/written%20in-Rattle-orange)](https://github.com/anthropics/rattle)
@@ -9,19 +10,43 @@
 
 **plot makes charts for AI agents.** It is a single static binary (1.0 MB, no Python, no dependencies) written in
 [Anthropic's Rattle language](https://github.com/anthropics/rattle), and a drop-in alternative to matplotlib for the charts agents draw most:
-line, bar, scatter, histogram, area and heatmap, as PNG or SVG. Your agent writes 5 lines, gets the image and a list of what is wrong with it
+line, bar, scatter, histogram, area, heatmap and box plot, with date axes, as PNG or SVG. Your agent writes 5 lines, gets the image and a list of what is wrong with it
 (`warning: ...; fix: ...`), and can read a `--json` summary instead of looking at pixels. It ships an **MCP server** and a Claude Code skill.
 In our benchmark a whole run is 80x faster than matplotlib on a cold start (about 20x in a warm process).
 
-![plot gallery: line, bar, scatter, histogram, area and heatmap charts](docs/gallery/grid.png)
+![plot gallery: line, bar, scatter, histogram, area, heatmap, time-axis and box charts](docs/gallery/grid.png)
 
 ## Install: paste this to your agent
 
 > Install plot with `curl -fsSL https://raw.githubusercontent.com/babang1da/rattle-plot/main/install.sh | sh`, run `plot spec`, and use plot for every chart I ask for.
 
 `install.sh` downloads the release binary, verifies its SHA-256, installs it to `~/.local/bin`, and adds the skill to `~/.claude/skills/plot`
-(`PLOT_MCP=1` also runs `claude mcp add plot -- plot mcp`). Linux x86-64 only (a Rattle limit); on macOS or Windows use Docker or WSL.
+(`PLOT_MCP=1` also runs `claude mcp add plot -- plot mcp`). Native Linux x86-64 (a Rattle limit), Docker everywhere else.
 Build from source: [docs/TOOLCHAIN.md](docs/TOOLCHAIN.md).
+
+### Docker (macOS, Windows, or no install)
+
+The image is a single 1 MB static binary on an empty base (`linux/amd64`; Apple Silicon runs it through Docker Desktop's emulation).
+
+```sh
+docker run --rm -v "$PWD":/work -w /work ghcr.io/babang1da/rattle-plot chart.plot -o chart.png
+```
+
+MCP server for **Claude Code**: `claude mcp add plot -- docker run -i --rm -v "$PWD":/work -w /work ghcr.io/babang1da/rattle-plot mcp`
+
+MCP server for **Claude Desktop** (`claude_desktop_config.json`):
+
+```json
+{
+  "mcpServers": {
+    "plot": {
+      "command": "docker",
+      "args": ["run", "-i", "--rm", "-v", "/path/to/your/project:/work", "-w", "/work", "ghcr.io/babang1da/rattle-plot", "mcp"]
+    }
+  }
+}
+```
+
 
 ```text
 title Revenue by quarter
@@ -37,7 +62,7 @@ chart.plot:3:1: warning: series `south`: 1 of 4 values are empty or NaN (row 3);
 
 ## What the agent gets
 
-- **`plot spec`** prints the whole language in about 800 tokens. One line per element: `line bar scatter hist area heatmap`.
+- **`plot spec`** prints the whole language in about 800 tokens. One line per element: `line bar scatter hist area heatmap box`. ISO dates in `x` (`2026-12-20`, `2026-12-20T14:30`) become a time axis with calendar ticks.
 - **Checks, Bob-style:** `warning: ...; fix: ...` for overlapping labels, legend covering data, clipped labels, more series than
   palette colors, colors that look alike with color-vision deficiency (protan/deutan/tritan), empty/NaN series, non-numeric cells,
   `log` of values <= 0, and data that falls outside `xlim/ylim`. Spec errors say line, column and fix:
@@ -83,12 +108,12 @@ spot: glyphs are unhinted and not kerned, so tiny text (< 11 px) is softer than 
 gave it a verdict, a machine-checked memory-safety result relative to Rattle's x86-64 Linux model, in the Rust dialect, with no
 handwritten contracts. That does **not** mean the charts are correct, that it cannot panic (a bad index aborts the process), or that it is
 safe on hostile input: Rattle is a research preview, "not security audited". The compiler is an unofficial prebuilt binary, verified against
-a second independent build ([docs/TOOLCHAIN.md](docs/TOOLCHAIN.md)). Correctness is covered by `tests/run.sh` (23 cases) and the bench outputs.
+a second independent build ([docs/TOOLCHAIN.md](docs/TOOLCHAIN.md)). Correctness is covered by `tests/run.sh` (32 cases) and the bench outputs.
 
 ## Limits
 
-- Six chart types. No box/violin/pie/dual axes (dual axes are deliberately missing), no annotations, no dates (dates are categories), no interactivity.
-- Linux x86-64 binary (Rattle limit). No network: data comes from files, stdin or inline.
+- Seven chart types. No violin/pie/dual axes (dual axes are deliberately missing), no annotations, no interactivity. Dates are UTC, ISO 8601 only, no time zones.
+- Linux x86-64 binary (Rattle limit); the Docker image is `linux/amd64` too. No network: data comes from files, stdin or inline.
 - Legend placement and overlap checks are heuristics on bounding boxes; they can miss and can over-warn.
 - Color-vision checks use the Machado 2009 model; they flag pairs under a threshold, they are not a medical claim.
 - Stacked area/bar need the same x in every series. Histogram bins are 1-2-5 aligned.
@@ -98,4 +123,4 @@ a second independent build ([docs/TOOLCHAIN.md](docs/TOOLCHAIN.md)). Correctness
 
 `src/` (Rust dialect): `font.rs` TTF parser, `raster.rs` AA rasterizer, `png.rs` deflate+PNG, `spec.rs` DSL/JSON/CSV, `model.rs` data and checks,
 `render.rs` layout, `scene.rs` PNG/SVG backends, `summary.rs` JSON, `mcp.rs`. `bench/`, `tests/`, `docs/`, `examples/`.
-MIT; third-party notices in [NOTICE.md](NOTICE.md).
+Contributing: [CONTRIBUTING.md](CONTRIBUTING.md). MIT; third-party notices in [NOTICE.md](NOTICE.md).

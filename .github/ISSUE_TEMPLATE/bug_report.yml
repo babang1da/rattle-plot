@@ -1,0 +1,26 @@
+name: Bug report
+description: plot drew something wrong, crashed, or gave a bad warning
+labels: [bug]
+body:
+  - type: textarea
+    id: spec
+    attributes:
+      label: The spec (and a few lines of the CSV, if any)
+      render: text
+    validations: { required: true }
+  - type: textarea
+    id: out
+    attributes:
+      label: Output of `plot spec.plot -o out.png --json`
+      render: text
+    validations: { required: true }
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected, and what you got instead
+      description: Attach the PNG if it looks wrong.
+    validations: { required: true }
+  - type: input
+    id: version
+    attributes:
+      label: "`plot version` and how you run it (binary or Docker)"
