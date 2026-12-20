@@ -1,5 +1,7 @@
 # plot: charts for AI agents, a matplotlib alternative in one 1 MB binary
 
+![Demo: an agent writes a plot script, plot warns that two colors look alike, the agent fixes it, the clean PNG appears](docs/demo/demo.gif)
+
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Release](https://img.shields.io/github/v/release/babang1da/rattle-plot)](https://github.com/babang1da/rattle-plot/releases/latest)
 [![Written in Rattle](https://img.shields.io/badge/written%20in-Rattle-orange)](https://github.com/anthropics/rattle)
