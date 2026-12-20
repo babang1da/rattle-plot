@@ -2,7 +2,7 @@
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.babang1da/rattle-plot",
   "title": "plot",
-  "description": "Charts for AI agents in one 1 MB binary: line, bar, scatter, histogram, area, heatmap, box plot, time axes to PNG or SVG, with self-check warnings.",
+  "description": "Charts for AI agents in a 1 MB binary: line, bar, scatter, box, area, heatmap, dates. PNG or SVG.",
   "repository": {
     "url": "https://github.com/babang1da/rattle-plot",
     "source": "github"
@@ -13,9 +13,14 @@
     {
       "registryType": "oci",
       "identifier": "ghcr.io/babang1da/rattle-plot:0.2.0",
-      "transport": { "type": "stdio" },
+      "transport": {
+        "type": "stdio"
+      },
       "packageArguments": [
-        { "type": "positional", "value": "mcp" }
+        {
+          "type": "positional",
+          "value": "mcp"
+        }
       ]
     }
   ]
