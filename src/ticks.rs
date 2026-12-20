@@ -19,8 +19,7 @@ pub fn ticks(lo: f64, hi: f64, target: usize, outer: bool) -> Vec<f64> {
     if !(lo.is_finite() && hi.is_finite()) { return vec![0.0, 1.0]; }
     if hi < lo { std::mem::swap(&mut lo, &mut hi); }
     if hi - lo < 1e-300 { let d = if lo == 0.0 { 1.0 } else { lo.abs() * 0.1 }; lo -= d; hi += d; }
-    let range = nice_num(hi - lo, false);
-    let step = nice_num(range / (target.max(2) - 1) as f64, true);
+    let step = nice_num((hi - lo) / (target.max(2) - 1) as f64, true);
     let (a, b) = if outer { ((lo / step).floor(), (hi / step).ceil()) } else { ((lo / step - 1e-9).ceil(), (hi / step + 1e-9).floor()) };
     let mut v = Vec::new();
     let mut k = a;

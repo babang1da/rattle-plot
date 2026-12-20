@@ -68,14 +68,21 @@ pub fn deflate(data: &[u8]) -> Vec<u8> {
         if i + 3 <= n {
             let h = hash(data, i);
             let mut cand = head[h];
-            let mut chain = 24;
+            let mut chain = 16;
+            let maxl = (n - i).min(258);
             while cand >= 0 && chain > 0 {
                 let c = cand as usize;
                 if i - c > 32768 { break; }
-                let maxl = (n - i).min(258);
                 let mut l = 0;
-                while l < maxl && data[c + l] == data[i + l] { l += 1; }
-                if l > best_len { best_len = l; best_dist = i - c; if l == maxl { break; } }
+                while l + 8 <= maxl {
+                    let a = u64::from_le_bytes([data[c + l], data[c + l + 1], data[c + l + 2], data[c + l + 3], data[c + l + 4], data[c + l + 5], data[c + l + 6], data[c + l + 7]]);
+                    let b2 = u64::from_le_bytes([data[i + l], data[i + l + 1], data[i + l + 2], data[i + l + 3], data[i + l + 4], data[i + l + 5], data[i + l + 6], data[i + l + 7]]);
+                    let x = a ^ b2;
+                    if x != 0 { l += (x.trailing_zeros() / 8) as usize; break; }
+                    l += 8;
+                }
+                if l + 8 > maxl { while l < maxl && data[c + l] == data[i + l] { l += 1; } }
+                if l > best_len { best_len = l; best_dist = i - c; if l >= 64 || l == maxl { break; } }
                 let nx = prev[c & 32767];
                 if nx >= cand { break; }
                 cand = nx; chain -= 1;
@@ -94,7 +101,8 @@ pub fn deflate(data: &[u8]) -> Vec<u8> {
             put_lit(&mut b, data[i] as u32);
             step = 1;
         }
-        for k in 0..step {
+        let ins = if step > 32 { 4 } else { step };
+        for k in 0..ins {
             let p = i + k;
             if p + 3 <= n {
                 let h = hash(data, p);
@@ -109,6 +117,7 @@ pub fn deflate(data: &[u8]) -> Vec<u8> {
     b.out
 }
 
+#[allow(dead_code)]
 fn paeth(a: i32, b: i32, c: i32) -> i32 {
     let p = a + b - c;
     let (pa, pb, pc) = ((p - a).abs(), (p - b).abs(), (p - c).abs());
@@ -120,28 +129,34 @@ pub fn encode_rgb(w: usize, h: usize, rgb: &[u8]) -> Vec<u8> {
     let stride = w * 3;
     let mut raw: Vec<u8> = Vec::with_capacity((stride + 1) * h);
     let zero = vec![0u8; stride];
-    let mut cand: Vec<Vec<u8>> = vec![vec![0u8; stride]; 4];
     for y in 0..h {
         let row = &rgb[y * stride..(y + 1) * stride];
         let up: &[u8] = if y == 0 { &zero } else { &rgb[(y - 1) * stride..y * stride] };
-        for x in 0..stride {
-            let a = if x >= 3 { row[x - 3] as i32 } else { 0 };
-            let b = up[x] as i32;
-            let c = if x >= 3 { up[x - 3] as i32 } else { 0 };
-            let v = row[x] as i32;
-            cand[0][x] = v as u8;
-            cand[1][x] = (v - a) as u8;
-            cand[2][x] = (v - b) as u8;
-            cand[3][x] = (v - paeth(a, b, c)) as u8;
+        if row == up {
+            // identical to the row above: filter "Up" is all zeros
+            raw.push(2);
+            raw.extend_from_slice(&zero);
+            continue;
         }
-        let mut best = 0; let mut best_s = u64::MAX;
-        for f in 0..4 {
-            let mut s = 0u64;
-            for &v in cand[f].iter() { let sv = v as i8 as i32; s += sv.unsigned_abs() as u64; }
-            if s < best_s { best_s = s; best = f; }
+        if stride > 3 && row[3..] == row[..stride - 3] {
+            // one repeated pixel: filter "Sub" is its first pixel then zeros
+            raw.push(1);
+            raw.extend_from_slice(&row[..3]);
+            raw.extend_from_slice(&zero[..stride - 3]);
+            continue;
         }
-        raw.push(if best == 3 { 4 } else { best as u8 });
-        raw.extend_from_slice(&cand[best]);
+        let mut s_sub: u32 = (row[0] as i8).unsigned_abs() as u32 + (row[1] as i8).unsigned_abs() as u32 + (row[2] as i8).unsigned_abs() as u32;
+        for (a, b) in row[3..].iter().zip(row[..stride - 3].iter()) { s_sub += (a.wrapping_sub(*b) as i8).unsigned_abs() as u32; }
+        let mut s_up: u32 = 0;
+        for (a, b) in row.iter().zip(up.iter()) { s_up += (a.wrapping_sub(*b) as i8).unsigned_abs() as u32; }
+        if s_sub < s_up {
+            raw.push(1);
+            raw.extend_from_slice(&row[..3]);
+            raw.extend(row[3..].iter().zip(row[..stride - 3].iter()).map(|(a, b)| a.wrapping_sub(*b)));
+        } else {
+            raw.push(2);
+            raw.extend(row.iter().zip(up.iter()).map(|(a, b)| a.wrapping_sub(*b)));
+        }
     }
     let mut z: Vec<u8> = vec![0x78, 0x01];
     z.extend_from_slice(&deflate(&raw));

@@ -10,7 +10,7 @@ pub struct Axis { pub kind: String, pub lo: f64, pub hi: f64, pub ticks: Vec<f64
 pub struct Layout { pub plot: [f64; 4], pub x: Axis, pub y: Axis, pub legend: String, pub legend_hits: usize }
 pub struct Output { pub scene: Scene, pub diags: Vec<Diag>, pub layout: Layout }
 
-struct TB { s: String, x0: f64, y0: f64, x1: f64, y1: f64, group: u32 }
+struct TB { s: String, x0: f64, y0: f64, x1: f64, y1: f64, group: u32, rot: bool }
 
 struct Painter<'a> { items: Vec<Item>, boxes: Vec<TB>, fonts: &'a Fonts }
 
@@ -25,7 +25,7 @@ impl<'a> Painter<'a> {
             let px = x + lx * cs - ly * sn; let py = y + lx * sn + ly * cs;
             if px < x0 { x0 = px; } if px > x1 { x1 = px; } if py < y0 { y0 = py; } if py > y1 { y1 = py; }
         }
-        self.boxes.push(TB { s: s.to_string(), x0, y0, x1, y1, group });
+        self.boxes.push(TB { s: s.to_string(), x0, y0, x1, y1, group, rot: rot != 0.0 && rot != 90.0 && rot != -90.0 });
         self.items.push(Item::Text { x, y, s: s.to_string(), size, anchor, rot, color, bold });
     }
     fn line(&mut self, pts: Vec<(f64, f64)>, color: Color, width: f64, alpha: f64) { self.items.push(Item::Line { pts, color, width, alpha, dash: None }); }
@@ -138,7 +138,7 @@ fn draw(model: &Model, sp: &Spec, th: &Theme, fonts: &Fonts, mode: LegendMode, h
     let (xlo0, xhi0, xnice) = domain_x(model, sp);
     let (ylo0, yhi0) = domain_y(model, sp);
     let plot_h_est = h - 120.0;
-    let ytarget = ((plot_h_est / 46.0) as usize).max(3).min(9);
+    let ytarget = ((plot_h_est / 62.0) as usize).max(3).min(8);
     let (ylo, yhi, yticks, ylabels) = if sp.ylog {
         let mut t = ticks::log_ticks(ylo0, yhi0);
         if t.is_empty() { t = vec![ylo0, yhi0]; }
@@ -149,7 +149,21 @@ fn draw(model: &Model, sp: &Spec, th: &Theme, fonts: &Fonts, mode: LegendMode, h
         let l = ticks::format_ticks(&t);
         (ylo0, yhi0, t, l)
     } else {
-        let t = ticks::ticks(ylo0, yhi0, ytarget, true);
+        // try a few tick counts and keep the one that wastes the least axis above the data
+        let mut t = ticks::ticks(ylo0, yhi0, ytarget, true);
+        let mut best = f64::MAX;
+        for tg in ytarget.saturating_sub(1).max(3)..=ytarget + 2 {
+            let c = ticks::ticks(ylo0, yhi0, tg, true);
+            if c.len() < 3 || c.len() > 9 { continue; }
+            let waste = (c[c.len() - 1] - yhi0) / (c[c.len() - 1] - c[0]) + (ylo0 - c[0]) / (c[c.len() - 1] - c[0]) + 0.01 * (c.len() as f64 - ytarget as f64).abs();
+            if waste < best - 1e-9 { best = waste; t = c; }
+        }
+        let zero_based = model.series.iter().any(|s| s.kind == "bar" || s.kind == "area" || s.kind == "hist");
+        if zero_based && t.len() >= 2 {
+            // keep a little headroom when the tallest mark would touch the top gridline
+            let step = t[1] - t[0]; let n = t.len();
+            if yhi0 > 0.0 && t[n - 1] - yhi0 < 0.02 * (t[n - 1] - t[0]) { t.push(t[n - 1] + step); }
+        }
         let l = ticks::format_ticks(&t);
         (t[0].min(ylo0), t[t.len() - 1].max(yhi0), t, l)
     };
@@ -208,7 +222,7 @@ fn draw(model: &Model, sp: &Spec, th: &Theme, fonts: &Fonts, mode: LegendMode, h
     let mut top = pad;
     if !sp.title.is_empty() { top += 22.0; }
     if !sp.subtitle.is_empty() { top += 20.0; }
-    if !sp.title.is_empty() || !sp.subtitle.is_empty() { top += 10.0; }
+    if !sp.title.is_empty() || !sp.subtitle.is_empty() { top += 14.0; }
     // legend geometry
     let sw = 18.0;
     let leg_rows: Vec<(f64, f64, usize)>; // out-mode positions (x, y, entry)
@@ -439,6 +453,7 @@ fn check_text(boxes: &Vec<TB>, w: f64, h: f64, ds: &mut Vec<Diag>) {
         for j in i + 1..boxes.len() {
             let (a, b) = (&boxes[i], &boxes[j]);
             if a.group == b.group && a.group != 11 && a.group != 10 { continue; }
+            if a.rot && b.rot { continue; }
             let ox = a.x1.min(b.x1) - a.x0.max(b.x0);
             let oy = a.y1.min(b.y1) - a.y0.max(b.y0);
             if ox > 1.5 && oy > 2.0 && found < 3 {
@@ -537,7 +552,7 @@ fn draw_heat(hm: &Heat, sp: &Spec, th: &Theme, fonts: &Fonts) -> Output {
     let mut top = pad;
     if !sp.title.is_empty() { top += 22.0; }
     if !sp.subtitle.is_empty() { top += 20.0; }
-    if !sp.title.is_empty() || !sp.subtitle.is_empty() { top += 10.0; }
+    if !sp.title.is_empty() || !sp.subtitle.is_empty() { top += 14.0; }
     let (x0, x1) = (left.round(), (w - right).round());
     let cw = (x1 - x0) / nx as f64;
     let maxw = hm.xl.iter().fold(0.0f64, |m, l| m.max(fonts.width(l, ls, false)));

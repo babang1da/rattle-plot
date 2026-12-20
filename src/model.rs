@@ -25,6 +25,7 @@ pub struct Series {
     pub stack: bool,
     pub density: bool,
     pub src_n: usize,
+    pub bad_cell: bool,
 }
 
 pub struct Heat { pub xl: Vec<String>, pub yl: Vec<String>, pub v: Vec<f64>, pub diverging: bool, pub labels: Option<bool>, pub line: usize }
@@ -183,7 +184,7 @@ pub fn build(sp: &Spec, th: &Theme) -> (Model, Vec<Diag>) {
             if user_color.is_none() { color_idx += 1; }
             let mut s = Series { kind: e.kind.clone(), label, color: col, user_color: user_color.is_some(), xs: vec![], ys: vec![], y0: vec![], line: e.line,
                 width: e.text("width").and_then(|v| v.parse().ok()).unwrap_or(2.0), size: e.text("size").and_then(|v| v.parse().ok()).unwrap_or(8.0),
-                alpha, dash: flag(e, "dash"), marker: e.prop("marker").map(|_| flag(e, "marker")), nan: 0, raw_n: cells.len(), slot: 0, nslots: 1, stack, density: flag(e, "density"), src_n: cells.len() };
+                alpha, dash: flag(e, "dash"), marker: e.prop("marker").map(|_| flag(e, "marker")), nan: 0, raw_n: cells.len(), slot: 0, nslots: 1, stack, density: flag(e, "density"), src_n: cells.len(), bad_cell: false };
             let mut bad_ex: Option<(usize, String)> = None;
             if e.kind == "hist" {
                 let mut vals: Vec<f64> = Vec::new();
@@ -212,6 +213,7 @@ pub fn build(sp: &Spec, th: &Theme) -> (Model, Vec<Diag>) {
                 s.y0 = vec![0.0; s.ys.len()];
             }
             if let Some((row, val)) = bad_ex {
+                s.bad_cell = true;
                 ds.push(Diag::warn(e.line, e.col, &format!("series `{}`: row {} holds `{}`, which is not a number (treated as empty)", s.label, row, val),
                     "strip units, currency signs and thousands separators from the CSV"));
             }
@@ -231,9 +233,9 @@ pub fn build(sp: &Spec, th: &Theme) -> (Model, Vec<Diag>) {
         if s.kind == "hist" { if s.ys.is_empty() { ds.push(Diag::warn(s.line, 1, &format!("series `{}` has no numeric values", s.label), "check the column name and that the cells are numbers")); } continue; }
         if s.raw_n == 0 { ds.push(Diag::warn(s.line, 1, &format!("series `{}` is empty", s.label), "check the data file or the column name")); }
         else if valid == 0 { ds.push(Diag::warn(s.line, 1, &format!("series `{}` has only empty or NaN values", s.label), "check the column name and number format; the series is not drawn")); }
-        else if s.nan > 0 {
+        else if s.nan > 0 && !s.bad_cell {
             let rows: Vec<String> = s.ys.iter().enumerate().filter(|(_, v)| v.is_nan()).take(5).map(|(i, _)| format!("{}", i + 1)).collect();
-            ds.push(Diag::warn(s.line, 1, &format!("series `{}`: {} of {} values are empty or NaN (rows {}{})", s.label, s.nan, s.raw_n, rows.join(","), if s.nan > 5 { ",..." } else { "" }),
+            ds.push(Diag::warn(s.line, 1, &format!("series `{}`: {} of {} values are empty or NaN ({} {}{})", s.label, s.nan, s.raw_n, if rows.len() > 1 { "rows" } else { "row" }, rows.join(","), if s.nan > 5 { ",..." } else { "" }),
                 "they are skipped and lines break at the gaps; fill or drop those rows if that is wrong"));
         }
     }

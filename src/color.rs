@@ -34,7 +34,7 @@ pub fn theme(name: &str) -> Option<Theme> {
     match name {
         // Categorical order and ramps follow the validated reference palette (see docs/DESIGN.md).
         "light" => Some(Theme {
-            name: "light", bg: h("#ffffff"), text: h("#191919"), muted: h("#666666"), grid: h("#e9e9ec"), axis: h("#b8b8be"),
+            name: "light", bg: h("#ffffff"), text: h("#191919"), muted: h("#5c5c5c"), grid: h("#e9e9ec"), axis: h("#b8b8be"),
             palette: [h("#257de0"), h("#f47230"), h("#00b894"), h("#f2a600"), h("#ee7fac"), h("#008a17"), h("#6a4ce2"), h("#ec4647")],
             seq: [h("#e4effc"), h("#cce3fd"), h("#9dc8f7"), h("#6aabf1"), h("#338ced"), h("#2370cd"), h("#1757ac"), h("#0f4a96"), h("#0e3d7e")],
             div_lo: h("#1b64be"), div_mid: h("#efefef"), div_hi: h("#d93a3b"), text_boost: 0.85,
@@ -82,7 +82,10 @@ pub fn contrast(a: Color, b: Color) -> f64 {
     (hi + 0.05) / (lo + 0.05)
 }
 
-pub fn text_on(bg: Color) -> Color { if luminance(bg) > 0.35 { [25, 25, 25] } else { [245, 245, 245] } }
+pub fn text_on(bg: Color) -> Color {
+    let (d, l) = ([25u8, 25, 25], [255u8, 255, 255]);
+    if contrast(bg, d) >= contrast(bg, l) { d } else { l }
+}
 
 fn oklab(r: f64, g: f64, b: f64) -> [f64; 3] {
     let l = 0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b;
