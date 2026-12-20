@@ -3,7 +3,7 @@
 # Usage: scripts/build.sh [TOOLCHAIN_DIR]     PLOT_UNPROVED=1 skips the proof check (about 6x faster to build)
 set -euo pipefail
 here=$(cd "$(dirname "$0")/.." && pwd)
-tc=${1:-${RATTLE_HOME:-/home/orca/toolchain/rattle}}
+tc=${1:-${RATTLE_HOME:-$HOME/.local/share/plot-toolchain/rattle}}
 mkdir -p "$here/bin"
 mode=--proved; [ -z "${PLOT_UNPROVED:-}" ] || mode=--unproved
 env -i PATH=/usr/bin:/bin HOME=/tmp/plot-build-home RATTLE_HOME="$tc" \

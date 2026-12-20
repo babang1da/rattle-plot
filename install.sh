@@ -1,14 +1,13 @@
 #!/bin/sh
 # plot installer: puts one static binary on your PATH, and (optionally) the Claude Code skill and MCP entry.
-#   curl -fsSL https://raw.githubusercontent.com/OWNER/plot/main/install.sh | sh
-# Options (env): PLOT_REPO=OWNER/plot  PLOT_VERSION=latest  PLOT_BIN_DIR=$HOME/.local/bin  PLOT_NO_SKILL=1  PLOT_MCP=1
+#   curl -fsSL https://raw.githubusercontent.com/babang1da/rattle-plot/main/install.sh | sh
+# Options (env): PLOT_REPO=babang1da/rattle-plot  PLOT_VERSION=latest  PLOT_BIN_DIR=$HOME/.local/bin  PLOT_NO_SKILL=1  PLOT_MCP=1
 # Linux x86-64 only (Rattle targets x86-64 Linux; macOS/Windows: use Docker or WSL).
 set -eu
-REPO=${PLOT_REPO:-OWNER/plot}
+REPO=${PLOT_REPO:-babang1da/rattle-plot}
 VER=${PLOT_VERSION:-latest}
 BIN_DIR=${PLOT_BIN_DIR:-$HOME/.local/bin}
 [ "$(uname -s)" = Linux ] && [ "$(uname -m)" = x86_64 ] || { echo "plot: needs Linux x86-64 (use Docker or WSL elsewhere)" >&2; exit 1; }
-case "$REPO" in OWNER/*) echo "plot: set PLOT_REPO=<owner>/<repo> (the repository publishing the release)" >&2; exit 1;; esac
 if [ "$VER" = latest ]; then base="https://github.com/$REPO/releases/latest/download"; else base="https://github.com/$REPO/releases/download/$VER"; fi
 tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
 echo "plot: downloading $base/plot-linux-x86_64"

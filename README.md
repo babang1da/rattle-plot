@@ -1,10 +1,25 @@
-# plot
+# plot: charts for AI agents, a matplotlib alternative in one 1 MB binary
 
-**Charts for AI agents. One 1 MB file, no Python.** Your agent writes 5 lines, gets a PNG and a list of what is wrong with it.
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![Release](https://img.shields.io/github/v/release/babang1da/rattle-plot)](https://github.com/babang1da/rattle-plot/releases/latest)
+[![Written in Rattle](https://img.shields.io/badge/written%20in-Rattle-orange)](https://github.com/anthropics/rattle)
+[![MCP server](https://img.shields.io/badge/MCP-server-8a2be2)](#what-the-agent-gets)
 
-Written in [Rattle](https://github.com/anthropics/rattle) (Rust dialect). Static x86-64 Linux binary of 1.0 MB. MIT.
+**plot makes charts for AI agents.** It is a single static binary (1.0 MB, no Python, no dependencies) written in
+[Anthropic's Rattle language](https://github.com/anthropics/rattle), and a drop-in alternative to matplotlib for the charts agents draw most:
+line, bar, scatter, histogram, area and heatmap, as PNG or SVG. Your agent writes 5 lines, gets the image and a list of what is wrong with it
+(`warning: ...; fix: ...`), and can read a `--json` summary instead of looking at pixels. It ships an **MCP server** and a Claude Code skill.
+In our benchmark a whole run is 80x faster than matplotlib on a cold start (about 20x in a warm process).
 
-![six chart types](docs/gallery/grid.png)
+![plot gallery: line, bar, scatter, histogram, area and heatmap charts](docs/gallery/grid.png)
+
+## Install: paste this to your agent
+
+> Install plot with `curl -fsSL https://raw.githubusercontent.com/babang1da/rattle-plot/main/install.sh | sh`, run `plot spec`, and use plot for every chart I ask for.
+
+`install.sh` downloads the release binary, verifies its SHA-256, installs it to `~/.local/bin`, and adds the skill to `~/.claude/skills/plot`
+(`PLOT_MCP=1` also runs `claude mcp add plot -- plot mcp`). Linux x86-64 only (a Rattle limit); on macOS or Windows use Docker or WSL.
+Build from source: [docs/TOOLCHAIN.md](docs/TOOLCHAIN.md).
 
 ```text
 title Revenue by quarter
@@ -17,16 +32,6 @@ $ plot chart.plot -o chart.png
 wrote chart.png (800x500, 30.5 KB, 8 ms)
 chart.plot:3:1: warning: series `south`: 1 of 4 values are empty or NaN (row 3); fix: they are skipped and lines break at the gaps; fill or drop those rows if that is wrong
 ```
-
-## Install (for an agent)
-
-Tell your agent (Claude Code, Codex, Cursor, ...):
-
-> Install plot with `curl -fsSL https://raw.githubusercontent.com/OWNER/plot/main/install.sh | PLOT_REPO=OWNER/plot sh`, run `plot spec`, and use plot for every chart I ask for.
-
-`install.sh` downloads one checksummed binary to `~/.local/bin`, and the skill to `~/.claude/skills/plot` (`PLOT_MCP=1` also runs
-`claude mcp add plot -- plot mcp`). Linux x86-64 only; macOS and Windows: Docker or WSL. Build from source: [docs/TOOLCHAIN.md](docs/TOOLCHAIN.md).
-*(Replace `OWNER` once the repository is published.)*
 
 ## What the agent gets
 

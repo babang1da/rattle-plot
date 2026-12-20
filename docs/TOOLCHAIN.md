@@ -35,7 +35,7 @@ non-zero on any difference.
 No docker or podman exists on the build host, and unprivileged network namespaces are blocked, so no container was used.
 Instead:
 
-- The toolchain lives in its own directory (`/home/orca/toolchain/`), outside every agent or bot home (nothing under
+- The toolchain lives in its own directory (a dedicated directory (`$HOME/.local/share/plot-toolchain/` by default)), outside every agent or bot home (nothing under
   `~/.hermes`, no `.env`, no dotfiles). It was downloaded into new empty directories and extracted with a Python
   `tarfile` filter (`filter='data'`), which refuses absolute paths and links that leave the target.
 - Every compile runs as `env -i PATH=/usr/bin:/bin HOME=/tmp/plot-build-home RATTLE_HOME=<toolchain> rattle-run ...`:
@@ -59,4 +59,4 @@ scripts/build.sh                      # -> bin/plot (about 1 MB, static)
 ```
 
 `scripts/build.sh` takes the toolchain directory as its first argument (default `$RATTLE_HOME`, then
-`/home/orca/toolchain/rattle`).
+`$HOME/.local/share/plot-toolchain/rattle`).

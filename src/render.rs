@@ -121,7 +121,7 @@ fn domain_y(model: &Model, sp: &Spec) -> (f64, f64) {
     }
     if zero { if lo > 0.0 { lo = 0.0; } if hi < 0.0 { hi = 0.0; } }
     if hi - lo < 1e-12 { let d = if lo == 0.0 { 1.0 } else { lo.abs() * 0.1 }; lo -= d; hi += d; }
-    if !zero { let p = (hi - lo) * 0.05; lo -= p; hi += p; }
+    
     (lo, hi)
 }
 
@@ -163,6 +163,12 @@ fn draw(model: &Model, sp: &Spec, th: &Theme, fonts: &Fonts, mode: LegendMode, h
             // keep a little headroom when the tallest mark would touch the top gridline
             let step = t[1] - t[0]; let n = t.len();
             if yhi0 > 0.0 && t[n - 1] - yhi0 < 0.02 * (t[n - 1] - t[0]) { t.push(t[n - 1] + step); }
+        }
+        if !zero_based && t.len() >= 2 {
+            // lines/scatter: keep marks off the frame; add a step only when data touches the first/last tick
+            let step = t[1] - t[0]; let n = t.len(); let span = t[n - 1] - t[0];
+            if t[n - 1] - yhi0 < 0.015 * span { t.push(t[n - 1] + step); }
+            if ylo0 - t[0] < 0.015 * span { t.insert(0, t[0] - step); }
         }
         let l = ticks::format_ticks(&t);
         (t[0].min(ylo0), t[t.len() - 1].max(yhi0), t, l)
