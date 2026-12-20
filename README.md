@@ -46,6 +46,7 @@ chart.plot:3:1: warning: series `south`: 1 of 4 values are empty or NaN (row 3);
   min/max/mean, where the max is, outliers (Tukey fences), missing values, legend position.
 - **PNG and SVG** (SVG text is outlines, so it renders the same everywhere). Themes: `light`, `dark`, `paper`. `scale 2` for sharper PNGs.
 - **MCP server** (`plot mcp`, tools `plot_render` and `plot_spec`), a `SKILL.md`, JSON specs, CSV from files, stdin or inline.
+  Registry: `io.github.babang1da/rattle-plot` in the [official MCP registry](https://registry.modelcontextprotocol.io) (Docker image `ghcr.io/babang1da/rattle-plot`, run as `docker run -i --rm ghcr.io/babang1da/rattle-plot mcp`).
 
 ![themes](docs/gallery/themes.png)
 
