@@ -13,8 +13,10 @@ ELEMENTS  KIND key=value ...   (values: a CSV column, or inline numbers/words: x
   hist     x=COL                  bins=N density=1
   area     x=COL y=COL[,..]       stack=1
   heatmap  x=COL y=COL z=COL      or matrix: y=ROWNAME z=COLa,COLb,COLc   cmap=div labels=1
+  box      y=COL[,COL2..]         one box per column; or x=GROUP y=COL: one box per group. Whiskers 1.5 IQR, dots = outliers
   every element: label=TEXT color=#rrggbb|1..8 alpha=0..1 data=OTHER.csv
-  x is optional (1,2,3...). Non-numeric x makes a category axis. Missing/NaN cells break lines.
+  x is optional (1,2,3...). Non-numeric x makes a category axis.
+  x cells like 2026-12-20 or 2026-12-20T14:30 make a time axis (calendar ticks; xlim takes dates too). Missing/NaN cells break lines.
 EXAMPLE
   title Revenue by quarter
   data sales.csv

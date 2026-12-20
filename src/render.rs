@@ -104,6 +104,9 @@ fn domain_y(model: &Model, sp: &Spec) -> (f64, f64) {
     let mut zero = false;
     for s in model.series.iter() {
         if s.kind == "bar" || s.kind == "area" || s.kind == "hist" { zero = true; }
+        for b in s.boxes.iter() {
+            for &v in [b.lo, b.hi].iter().chain(b.out.iter()) { if v < lo { lo = v; } if v > hi { hi = v; } }
+        }
         for i in 0..s.ys.len() {
             let y = s.ys[i];
             if y.is_finite() { if y < lo { lo = y; } if y > hi { hi = y; } }
@@ -168,7 +171,8 @@ fn draw(model: &Model, sp: &Spec, th: &Theme, fonts: &Fonts, mode: LegendMode, h
             // lines/scatter: keep marks off the frame; add a step only when data touches the first/last tick
             let step = t[1] - t[0]; let n = t.len(); let span = t[n - 1] - t[0];
             if t[n - 1] - yhi0 < 0.015 * span { t.push(t[n - 1] + step); }
-            if ylo0 - t[0] < 0.015 * span { t.insert(0, t[0] - step); }
+            let has_box = model.series.iter().any(|s| s.kind == "box");
+            if ylo0 - t[0] < 0.015 * span && !(has_box && ylo0 >= 0.0) { t.insert(0, t[0] - step); }
         }
         let l = ticks::format_ticks(&t);
         (t[0].min(ylo0), t[t.len() - 1].max(yhi0), t, l)
@@ -194,6 +198,20 @@ fn draw(model: &Model, sp: &Spec, th: &Theme, fonts: &Fonts, mode: LegendMode, h
         xlabels = model.cats.clone();
     } else if sp.xlog {
         xticks = ticks::log_ticks(xlo, xhi); xlabels = xticks.iter().map(|&v| ticks::log_label(v)).collect();
+    } else if model.time {
+        let mut target = ((pw / 80.0) as usize).max(3).min(12);
+        loop {
+            let (t, l) = ticks::time_ticks(xlo, xhi, target);
+            xticks = t; xlabels = l;
+            let mut ok = true;
+            for i in 1..xticks.len() {
+                let a = x0 + (xticks[i - 1] - xlo) / (xhi - xlo) * pw; let b = x0 + (xticks[i] - xlo) / (xhi - xlo) * pw;
+                if b - a < fonts.width(&xlabels[i], ls, false) * 0.5 + fonts.width(&xlabels[i - 1], ls, false) * 0.5 + 14.0 { ok = false; break; }
+            }
+            if ok || target <= 2 { break; }
+            target -= 1;
+        }
+        if xticks.is_empty() { xticks = vec![xlo, xhi]; xlabels = vec![ticks::fmt_date(xlo), ticks::fmt_date(xhi)]; }
     } else {
         let mut target = ((pw / 90.0) as usize).max(3).min(11);
         loop {
@@ -327,6 +345,30 @@ fn draw(model: &Model, sp: &Spec, th: &Theme, fonts: &Fonts, mode: LegendMode, h
                     probes.push((px, py));
                 }
             }
+            "box" => {
+                let cw = pw / ncat.max(1) as f64;
+                let k = s.nslots as f64;
+                let gw = (cw * 0.7).min(90.0 * k);
+                let gap = if k > 1.0 { 4.0 } else { 0.0 };
+                let bw = (gw - gap * (k - 1.0)) / k;
+                let fillc = s.alpha.unwrap_or(0.32);
+                for b in s.boxes.iter() {
+                    let cx = xm(b.x);
+                    let bx0 = cx - gw / 2.0 + s.slot as f64 * (bw + gap);
+                    let mid = bx0 + bw / 2.0;
+                    let (yq1, yq3, ymed, ylo_w, yhi_w) = (ym(b.q1), ym(b.q3), ym(b.med), ym(b.lo), ym(b.hi));
+                    pt.line(vec![(mid, yq3), (mid, yhi_w)], s.color, 1.6, 1.0);
+                    pt.line(vec![(mid, yq1), (mid, ylo_w)], s.color, 1.6, 1.0);
+                    let cap = bw * 0.28;
+                    pt.line(vec![(mid - cap, yhi_w), (mid + cap, yhi_w)], s.color, 1.6, 1.0);
+                    pt.line(vec![(mid - cap, ylo_w), (mid + cap, ylo_w)], s.color, 1.6, 1.0);
+                    pt.items.push(Item::Poly { pts: vec![(bx0, yq1), (bx0, yq3), (bx0 + bw, yq3), (bx0 + bw, yq1)], fill: Some((s.color, fillc)), stroke: Some((s.color, 1.6)) });
+                    pt.line(vec![(bx0, ymed), (bx0 + bw, ymed)], s.color, 3.0, 1.0);
+                    for &o in b.out.iter() { pt.items.push(Item::Circle { x: mid, y: ym(o), r: 3.2, fill: None, stroke: Some((s.color, 1.5)) }); probes.push((mid, ym(o))); }
+                    let mut yy = yq3.min(yq1); while yy < yq3.max(yq1) { let mut xx = bx0; while xx < bx0 + bw { probes.push((xx, yy)); xx += 8.0; } yy += 8.0; }
+                    let mut yy = yhi_w.min(ylo_w); while yy < yhi_w.max(ylo_w) { probes.push((mid, yy)); yy += 6.0; }
+                }
+            }
             "bar" | "hist" => {
                 if s.kind == "hist" {
                     let multi = model.series.iter().filter(|q| q.kind == "hist").count() > 1;
@@ -422,7 +464,7 @@ fn draw(model: &Model, sp: &Spec, th: &Theme, fonts: &Fonts, mode: LegendMode, h
     if xcat && ncat > 40 && model.series.iter().any(|s| s.kind == "bar") {
         diags.push(Diag::warn(0, 0, &format!("{} bar categories are too many to read", ncat), "plot the top 10-20 and group the rest as `other`, or use a histogram/line"));
     }
-    let axis_x = Axis { kind: if xcat { "categorical" } else if sp.xlog { "log" } else { "numeric" }.to_string(), lo: xlo, hi: xhi, ticks: xticks, labels: xlabels, log: sp.xlog };
+    let axis_x = Axis { kind: if xcat { "categorical" } else if model.time { "time" } else if sp.xlog { "log" } else { "numeric" }.to_string(), lo: xlo, hi: xhi, ticks: xticks, labels: xlabels, log: sp.xlog };
     let axis_y = Axis { kind: if sp.ylog { "log" } else { "numeric" }.to_string(), lo: ylo, hi: yhi, ticks: yticks, labels: ylabels, log: sp.ylog };
     let desc = describe(model, sp);
     let scene = Scene { w, h, bg: th.bg, boost: th.text_boost, items: pt.items, desc };

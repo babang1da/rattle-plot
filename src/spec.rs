@@ -53,7 +53,7 @@ impl Spec {
     }
 }
 
-pub const KINDS: [&str; 6] = ["line", "bar", "scatter", "hist", "area", "heatmap"];
+pub const KINDS: [&str; 7] = ["line", "bar", "scatter", "hist", "area", "heatmap", "box"];
 const COMMANDS: [&str; 17] = ["title", "subtitle", "xlabel", "ylabel", "theme", "size", "xlog", "ylog", "xlim", "ylim", "legend", "grid", "xrot", "scale", "data", "csv", "end"];
 pub const THEMES: [&str; 3] = ["light", "dark", "paper"];
 const LEGENDS: [&str; 7] = ["auto", "off", "tl", "tr", "bl", "br", "out"];
@@ -178,7 +178,7 @@ pub fn parse_dsl(text: &str) -> (Spec, Vec<Diag>) {
         if toks.is_empty() { continue; }
         let cmd = toks[0].0.to_lowercase();
         let ccol = toks[0].1;
-        let cmd = match cmd.as_str() { "histogram" => "hist".to_string(), "heat" => "heatmap".to_string(), "scatterplot" => "scatter".to_string(), _ => cmd };
+        let cmd = match cmd.as_str() { "histogram" => "hist".to_string(), "boxplot" => "box".to_string(), "heat" => "heatmap".to_string(), "scatterplot" => "scatter".to_string(), _ => cmd };
         if KINDS.contains(&cmd.as_str()) {
             let mut props: Vec<Prop> = Vec::new();
             let mut table = cur_table;
@@ -233,7 +233,7 @@ pub fn parse_dsl(text: &str) -> (Spec, Vec<Diag>) {
                 }
             }
             "xlim" | "ylim" => {
-                let n: Vec<f64> = toks.iter().skip(1).filter_map(|t| t.0.parse::<f64>().ok()).collect();
+                let n: Vec<f64> = toks.iter().skip(1).filter_map(|t| t.0.parse::<f64>().ok().or_else(|| crate::ticks::parse_date(&t.0))).collect();
                 if n.len() == 2 && n[0] < n[1] {
                     if cmd == "xlim" { sp.xlim = Some((n[0], n[1])); } else { sp.ylim = Some((n[0], n[1])); }
                     sp.lim_line = ln;
@@ -251,7 +251,7 @@ pub fn parse_dsl(text: &str) -> (Spec, Vec<Diag>) {
             _ => {
                 let mut all: Vec<&str> = COMMANDS.to_vec();
                 all.extend(KINDS.iter());
-                let fix = match suggest(&cmd, &all) { Some(s) => format!("did you mean `{}`? run `plot spec` for the language", s), None => "elements are line, bar, scatter, hist, area, heatmap; run `plot spec` for the language".to_string() };
+                let fix = match suggest(&cmd, &all) { Some(s) => format!("did you mean `{}`? run `plot spec` for the language", s), None => "elements are line, bar, scatter, hist, area, heatmap, box; run `plot spec` for the language".to_string() };
                 ds.push(Diag::err(ln, ccol, &format!("unknown command `{}`", toks[0].0), &fix));
             }
         }
@@ -321,9 +321,9 @@ pub fn parse_json(text: &str) -> (Spec, Vec<Diag>) {
                 if let J::Arr(items) = v {
                     for (i, it) in items.iter().enumerate() {
                         let kind = it.get("type").and_then(|t| t.as_str()).unwrap_or("").to_lowercase();
-                        let kind = match kind.as_str() { "histogram" => "hist".to_string(), "heat" => "heatmap".to_string(), _ => kind };
+                        let kind = match kind.as_str() { "histogram" => "hist".to_string(), "boxplot" => "box".to_string(), "heat" => "heatmap".to_string(), _ => kind };
                         if !KINDS.contains(&kind.as_str()) {
-                            let fix = match suggest(&kind, &KINDS) { Some(s) => format!("did you mean `{}`? types: line, bar, scatter, hist, area, heatmap", s), None => "types: line, bar, scatter, hist, area, heatmap".to_string() };
+                            let fix = match suggest(&kind, &KINDS) { Some(s) => format!("did you mean `{}`? types: line, bar, scatter, hist, area, heatmap, box", s), None => "types: line, bar, scatter, hist, area, heatmap, box".to_string() };
                             ds.push(Diag::err(1, 1, &format!("charts[{}]: unknown or missing \"type\" `{}`", i, kind), &fix));
                             continue;
                         }

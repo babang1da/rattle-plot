@@ -26,11 +26,15 @@ pub struct Series {
     pub density: bool,
     pub src_n: usize,
     pub bad_cell: bool,
+    pub boxes: Vec<BoxStat>,
 }
+
+/// One box of a box plot: quartiles, Tukey whiskers (1.5 IQR) and the points beyond them.
+pub struct BoxStat { pub x: f64, pub name: String, pub n: usize, pub q1: f64, pub med: f64, pub q3: f64, pub lo: f64, pub hi: f64, pub out: Vec<f64> }
 
 pub struct Heat { pub xl: Vec<String>, pub yl: Vec<String>, pub v: Vec<f64>, pub diverging: bool, pub labels: Option<bool>, pub line: usize }
 
-pub struct Model { pub series: Vec<Series>, pub cats: Vec<String>, pub cat_mode: bool, pub heat: Option<Heat> }
+pub struct Model { pub series: Vec<Series>, pub cats: Vec<String>, pub cat_mode: bool, pub time: bool, pub heat: Option<Heat> }
 
 pub fn num(s: &str) -> f64 {
     let t = s.trim();
@@ -92,6 +96,7 @@ fn allowed_keys(kind: &str) -> Vec<&'static str> {
         "bar" => v.extend(["stack"]),
         "hist" => v.extend(["bins", "density"]),
         "heatmap" => v.extend(["z", "cmap", "labels"]),
+        "box" => {}
         _ => {}
     }
     v
@@ -104,18 +109,32 @@ pub fn build(sp: &Spec, th: &Theme) -> (Model, Vec<Diag>) {
     let mut series: Vec<Series> = Vec::new();
     let mut heat: Option<Heat> = None;
     let mut cats: Vec<String> = Vec::new();
-    let any_bar = sp.elems.iter().any(|e| e.kind == "bar");
-    // pass 1: decide categorical mode (any non-numeric x, or any bar)
+    let any_bar = sp.elems.iter().any(|e| e.kind == "bar" || e.kind == "box");
+    // pass 1: decide the x axis mode: categorical (any non-numeric x, or any bar/box) or time (every non-numeric x is an ISO date)
     let mut cat_mode = any_bar;
+    let mut time_cand = false;
     for e in sp.elems.iter() {
         if e.kind == "heatmap" || e.kind == "hist" { continue; }
         let mut tmp = Vec::new();
         if let Some(cs) = cols_for(sp, e, "x", &mut tmp) {
-            if cs.len() == 1 && cs[0].1.iter().any(|c| !is_numeric_cell(c)) { cat_mode = true; }
+            if cs.len() == 1 && cs[0].1.iter().any(|c| !is_numeric_cell(c)) {
+                let filled: Vec<&String> = cs[0].1.iter().filter(|c| !c.trim().is_empty()).collect();
+                let nd = filled.iter().filter(|c| ticks::parse_date(c).is_some()).count();
+                if nd == filled.len() { time_cand = true; } else {
+                    cat_mode = true;
+                    if nd > 0 && e.kind != "box" {
+                        let bad = filled.iter().find(|c| ticks::parse_date(c).is_none()).map(|c| c.to_string()).unwrap_or_default();
+                        ds.push(Diag::warn(e.line, e.col, &format!("{} of {} x cells are dates but `{}` is not, so x is drawn as categories, not as a time axis", nd, filled.len(), bad),
+                            "write every x cell as YYYY-MM-DD (or YYYY-MM-DDTHH:MM), or drop the odd rows"));
+                    }
+                }
+            }
         }
     }
+    let time = time_cand && !cat_mode;
     let mut color_idx = 0usize;
     let mut bar_slots = 0usize;
+    let mut box_slots = 0usize;
     let mut first_bar_elem_slot: Vec<(usize, usize)> = Vec::new(); // (elem line, slot)
     for e in sp.elems.iter() {
         // unknown keys
@@ -173,6 +192,46 @@ pub fn build(sp: &Spec, th: &Theme) -> (Model, Vec<Diag>) {
             ds.push(Diag::err(e.line, e.prop("x").map(|p| p.col).unwrap_or(e.col), &format!("x has {} values but y has {}", xcells.len(), n_rows), "give x and y the same number of values (same table, or equal-length lists)"));
             continue;
         }
+        if e.kind == "box" {
+            if xcols.is_some() && ycount > 1 { ds.push(Diag::err(e.line, e.prop("y").map(|p| p.col).unwrap_or(e.col), "box with x= takes one y column", "use `box x=group y=value`, or drop x and list several y columns: `box y=a,b,c`")); continue; }
+            let mut groups: Vec<(String, Vec<f64>)> = Vec::new();
+            let (mut nan, mut raw, mut nonpos) = (0usize, 0usize, 0usize);
+            let mut bad_box: Option<(usize, String)> = None;
+            for (ci, (cname, cells)) in ycols.iter().enumerate() {
+                for (i, c) in cells.iter().enumerate() {
+                    let name = if xcols.is_some() { xcells[i].trim().to_string() } else if cname.is_empty() { format!("{}", ci + 1) } else { cname.clone() };
+                    let gi = match groups.iter().position(|g| g.0 == name) { Some(p) => p, None => { groups.push((name, Vec::new())); groups.len() - 1 } };
+                    raw += 1;
+                    let v = num(c);
+                    if v.is_nan() { nan += 1; if !c.trim().is_empty() && !is_numeric_cell(c) && bad_box.is_none() { bad_box = Some((i + 1, c.clone())); } }
+                    else if sp.ylog && v <= 0.0 { nonpos += 1; }
+                    else if v.is_finite() { groups[gi].1.push(v); }
+                }
+            }
+            let label = match e.text("label") { Some(l) => l, None => if xcols.is_some() { ycols[0].0.clone() } else { "box".to_string() } };
+            let col = match user_color { Some(c) => c, None => th.palette[color_idx % 8] };
+            if user_color.is_none() { color_idx += 1; }
+            let mut s = Series { kind: "box".to_string(), label, color: col, user_color: user_color.is_some(), xs: vec![], ys: vec![], y0: vec![], line: e.line,
+                width: 2.0, size: 8.0, alpha, dash: false, marker: None, nan, raw_n: raw, slot: box_slots, nslots: 1, stack: false, density: false, src_n: raw, bad_cell: bad_box.is_some(), boxes: vec![] };
+            box_slots += 1;
+            for (name, mut vals) in groups {
+                if vals.is_empty() { ds.push(Diag::warn(e.line, e.col, &format!("box `{}` has no numeric values and is not drawn", name), "check the column and the group name")); continue; }
+                vals.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
+                let pos = match cats.iter().position(|c| *c == name) { Some(p) => p, None => { cats.push(name.clone()); cats.len() - 1 } };
+                let b = box_stat(pos as f64, name.clone(), &vals);
+                if b.n < 5 { ds.push(Diag::warn(e.line, e.col, &format!("box `{}` has only {} value(s); quartiles of so few points mislead", name, b.n), "plot the raw points with `scatter`, or gather more data")); }
+                s.xs.push(b.x); s.ys.push(b.med); s.y0.push(0.0);
+                s.boxes.push(b);
+            }
+            if let Some((row, val)) = bad_box {
+                ds.push(Diag::warn(e.line, e.col, &format!("series `{}`: row {} holds `{}`, which is not a number (treated as empty)", s.label, row, val), "strip units, currency signs and thousands separators from the CSV"));
+            } else if nan > 0 {
+                ds.push(Diag::warn(e.line, e.col, &format!("series `{}`: {} of {} values are empty or NaN", s.label, nan, raw), "they are left out of the quartiles; fill or drop those rows if that is wrong"));
+            }
+            if nonpos > 0 { ds.push(Diag::warn(e.line, e.col, &format!("series `{}`: {} value(s) are <= 0 and cannot be drawn on a log y axis", s.label, nonpos), "remove `ylog` or filter those rows; they are dropped")); }
+            series.push(s);
+            continue;
+        }
         for (ci, (cname, cells)) in ycols.iter().enumerate() {
             if e.kind != "hist" && cells.len() != n_rows { ds.push(Diag::err(e.line, e.col, "y columns have different lengths", "use columns from one table")); continue; }
             let label = match e.text("label") {
@@ -184,8 +243,9 @@ pub fn build(sp: &Spec, th: &Theme) -> (Model, Vec<Diag>) {
             if user_color.is_none() { color_idx += 1; }
             let mut s = Series { kind: e.kind.clone(), label, color: col, user_color: user_color.is_some(), xs: vec![], ys: vec![], y0: vec![], line: e.line,
                 width: e.text("width").and_then(|v| v.parse().ok()).unwrap_or(2.0), size: e.text("size").and_then(|v| v.parse().ok()).unwrap_or(8.0),
-                alpha, dash: flag(e, "dash"), marker: e.prop("marker").map(|_| flag(e, "marker")), nan: 0, raw_n: cells.len(), slot: 0, nslots: 1, stack, density: flag(e, "density"), src_n: cells.len(), bad_cell: false };
+                alpha, dash: flag(e, "dash"), marker: e.prop("marker").map(|_| flag(e, "marker")), nan: 0, raw_n: cells.len(), slot: 0, nslots: 1, stack, density: flag(e, "density"), src_n: cells.len(), bad_cell: false, boxes: vec![] };
             let mut bad_ex: Option<(usize, String)> = None;
+            let mut bad_x = false;
             if e.kind == "hist" {
                 let mut vals: Vec<f64> = Vec::new();
                 for (i, c) in cells.iter().enumerate() {
@@ -204,6 +264,10 @@ pub fn build(sp: &Spec, th: &Theme) -> (Model, Vec<Diag>) {
                         let key = xcells[i].trim().to_string();
                         let pos = match cats.iter().position(|c| *c == key) { Some(p) => p, None => { cats.push(key); cats.len() - 1 } };
                         s.xs.push(pos as f64);
+                    } else if time {
+                        let x = ticks::parse_date(&xcells[i]).unwrap_or(if xcells[i].trim().is_empty() { f64::NAN } else { num(&xcells[i]) });
+                        if x.is_nan() && bad_ex.is_none() { bad_ex = Some((i + 1, xcells[i].clone())); bad_x = true; }
+                        s.xs.push(x);
                     } else {
                         let x = num(&xcells[i]);
                         if x.is_nan() && bad_ex.is_none() { bad_ex = Some((i + 1, xcells[i].clone())); }
@@ -214,15 +278,17 @@ pub fn build(sp: &Spec, th: &Theme) -> (Model, Vec<Diag>) {
             }
             if let Some((row, val)) = bad_ex {
                 s.bad_cell = true;
-                ds.push(Diag::warn(e.line, e.col, &format!("series `{}`: row {} holds `{}`, which is not a number (treated as empty)", s.label, row, val),
-                    "strip units, currency signs and thousands separators from the CSV"));
+                if bad_x { ds.push(Diag::warn(e.line, e.col, &format!("series `{}`: row {} holds `{}`, which is not a date like 2026-12-20 (treated as empty)", s.label, row, val),
+                    "write every x cell as YYYY-MM-DD or YYYY-MM-DDTHH:MM, or use numbers in all of them")); }
+                else { ds.push(Diag::warn(e.line, e.col, &format!("series `{}`: row {} holds `{}`, which is not a number (treated as empty)", s.label, row, val),
+                    "strip units, currency signs and thousands separators from the CSV")); }
             }
             if e.kind == "bar" { s.slot = if stack { elem_slot } else { let v = bar_slots; bar_slots += 1; v }; }
             series.push(s);
         }
         if e.kind == "bar" { first_bar_elem_slot.push((e.line, elem_slot)); }
     }
-    for s in series.iter_mut() { if s.kind == "bar" { s.nslots = bar_slots.max(1); } }
+    for s in series.iter_mut() { if s.kind == "bar" { s.nslots = bar_slots.max(1); } if s.kind == "box" { s.nslots = box_slots.max(1); } }
     // stacking: bars and areas of the same elem line with stack=1
     stack_series(&mut series);
     // log axes: drop non-positive values
@@ -243,7 +309,24 @@ pub fn build(sp: &Spec, th: &Theme) -> (Model, Vec<Diag>) {
         if sp.elems.is_empty() { ds.push(Diag::err(1, 1, "the spec has no chart element", "add a line such as `line x=month y=sales` (run `plot spec`)")); }
         else if series.iter().all(|s| s.ys.iter().all(|v| !v.is_finite())) { ds.push(Diag::err(1, 1, "nothing to draw: every series is empty or NaN", "check column names and the CSV contents")); }
     }
-    (Model { series, cats, cat_mode, heat }, ds)
+    (Model { series, cats, cat_mode, time, heat }, ds)
+}
+
+fn quantile(sorted: &[f64], q: f64) -> f64 {
+    let p = q * (sorted.len() - 1) as f64;
+    let (i, f) = (p.floor() as usize, p - p.floor());
+    if i + 1 < sorted.len() { sorted[i] * (1.0 - f) + sorted[i + 1] * f } else { sorted[i] }
+}
+
+/// Quartiles (linear interpolation, like numpy), whiskers at the most extreme points within 1.5 IQR of the box.
+fn box_stat(x: f64, name: String, sorted: &[f64]) -> BoxStat {
+    let (q1, med, q3) = (quantile(sorted, 0.25), quantile(sorted, 0.5), quantile(sorted, 0.75));
+    let iqr = q3 - q1;
+    let (fl, fh) = (q1 - 1.5 * iqr, q3 + 1.5 * iqr);
+    let lo = sorted.iter().cloned().find(|&v| v >= fl).unwrap_or(q1);
+    let hi = sorted.iter().rev().cloned().find(|&v| v <= fh).unwrap_or(q3);
+    let out: Vec<f64> = sorted.iter().cloned().filter(|&v| v < fl || v > fh).collect();
+    BoxStat { x, name, n: sorted.len(), q1, med, q3, lo, hi, out }
 }
 
 fn stack_series(series: &mut Vec<Series>) {

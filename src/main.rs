@@ -5,9 +5,9 @@ use std::io::{Read, Write};
 use scene::Fonts;
 use spec::Diag;
 
-pub const VERSION: &str = "0.1.0";
+pub const VERSION: &str = "0.2.0";
 
-const HELP: &str = "plot 0.1.0: charts for AI agents
+const HELP: &str = "plot 0.2.0: charts for AI agents
 usage:
   plot spec                         print the chart language (about 800 tokens)
   plot SPEC [-o OUT.png|OUT.svg]    render a spec file (DSL or JSON); `-` reads the spec from stdin

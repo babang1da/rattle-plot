@@ -14,6 +14,7 @@ fn quantile(sorted: &[f64], q: f64) -> f64 {
 }
 
 fn xlabel_of(model: &Model, x: f64) -> String {
+    if model.time { return crate::ticks::fmt_date(x); }
     if model.cat_mode { model.cats.get(x.round() as usize).cloned().unwrap_or_default() } else { fmt_g(x) }
 }
 
@@ -22,6 +23,12 @@ fn series_json(model: &Model, s: &Series) -> String {
     f.push(format!("\"label\":{}", esc(&s.label)));
     f.push(format!("\"kind\":{}", esc(&s.kind)));
     f.push(format!("\"color\":{}", esc(&to_hex(s.color))));
+    if s.kind == "box" {
+        let bs: Vec<String> = s.boxes.iter().map(|b| format!("{{\"x\":{},\"n\":{},\"median\":{},\"q1\":{},\"q3\":{},\"whisker_low\":{},\"whisker_high\":{},\"outliers\":[{}]}}",
+            esc(&b.name), b.n, num(b.med), num(b.q1), num(b.q3), num(b.lo), num(b.hi), b.out.iter().take(10).map(|&v| num(v)).collect::<Vec<_>>().join(","))).collect();
+        f.push(format!("\"boxes\":[{}]", bs.join(",")));
+        return format!("{{{}}}", f.join(","));
+    }
     if s.kind == "hist" {
         let n = s.raw_n;
         f.push(format!("\"n\":{}", n));
@@ -46,7 +53,7 @@ fn series_json(model: &Model, s: &Series) -> String {
         if p.1 < pts[imin].1 { imin = i; } if p.1 > pts[imax].1 { imax = i; }
     }
     let mean = pts.iter().map(|p| p.1).sum::<f64>() / pts.len() as f64;
-    if model.cat_mode { f.push(format!("\"x_range\":[{},{}]", esc(&xlabel_of(model, xmin)), esc(&xlabel_of(model, xmax)))); }
+    if model.cat_mode || model.time { f.push(format!("\"x_range\":[{},{}]", esc(&xlabel_of(model, xmin)), esc(&xlabel_of(model, xmax)))); }
     else { f.push(format!("\"x_range\":[{},{}]", num(xmin), num(xmax))); }
     f.push(format!("\"y_range\":[{},{}]", num(pts[imin].1), num(pts[imax].1)));
     f.push(format!("\"y_mean\":{}", num(mean)));
@@ -70,7 +77,8 @@ fn series_json(model: &Model, s: &Series) -> String {
 
 fn axis_json(a: &Axis) -> String {
     let lab = a.labels.iter().map(|l| esc(l)).collect::<Vec<_>>().join(",");
-    format!("{{\"type\":{},\"range\":[{},{}],\"ticks\":[{}]}}", esc(&a.kind), num(a.lo), num(a.hi), if a.kind == "categorical" { lab } else { a.labels.iter().map(|l| esc(l)).collect::<Vec<_>>().join(",") })
+    let (rlo, rhi) = if a.kind == "time" { (esc(&crate::ticks::fmt_date(a.lo)), esc(&crate::ticks::fmt_date(a.hi))) } else { (num(a.lo), num(a.hi)) };
+    format!("{{\"type\":{},\"range\":[{},{}],\"ticks\":[{}]}}", esc(&a.kind), rlo, rhi, if a.kind == "categorical" { lab } else { a.labels.iter().map(|l| esc(l)).collect::<Vec<_>>().join(",") })
 }
 
 pub fn diag_json(d: &Diag) -> String {
