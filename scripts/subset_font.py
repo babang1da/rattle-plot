@@ -1,5 +1,8 @@
+"""Subset an Inter TTF for plot (Latin, no hinting, no layout tables).
+Usage: python3 scripts/subset_font.py Inter-Regular.ttf fonts/Inter-Regular-subset.ttf
+Requires fontTools: pip install fonttools
+"""
 import sys
-sys.path.insert(0,'/home/orca/scratch/ftlib')
 from fontTools import subset
 from fontTools.ttLib import TTFont
 src,dst=sys.argv[1:3]
