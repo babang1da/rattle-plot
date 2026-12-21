@@ -8,6 +8,8 @@
 [![Written in Rattle](https://img.shields.io/badge/written%20in-Rattle-orange)](https://github.com/anthropics/rattle)
 [![MCP server](https://img.shields.io/badge/MCP-server-8a2be2)](#what-the-agent-gets)
 
+[![Indexed on TensorBlock MCP Index](https://mcp-index.tensorblock.co/v1/servers/github-babang1da-rattle-plot-46404960/badge.svg)](https://www.tensorblock.co/mcp/servers/github-babang1da-rattle-plot-46404960)
+
 **plot makes charts for AI agents.** It is a single static binary (1.0 MB, no Python, no dependencies) written in
 [Anthropic's Rattle language](https://github.com/anthropics/rattle), and a drop-in alternative to matplotlib for the charts agents draw most:
 line, bar, scatter, histogram, area, heatmap and box plot, with date axes, as PNG or SVG. Your agent writes 5 lines, gets the image and a list of what is wrong with it
